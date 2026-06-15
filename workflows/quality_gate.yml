@@ -1,0 +1,167 @@
+name: quality_gate
+
+on:
+  push:
+    branches:
+      - dev
+      - master
+      - main
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+jobs:
+  detect-codeql-targets:
+    name: detect-codeql-targets
+    runs-on: ubuntu-latest
+    outputs:
+      has_targets: ${{ steps.detect.outputs.has_targets }}
+      matrix: ${{ steps.detect.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          declare -A seen=()
+          matrix='[]'
+
+          add_target() {
+            local language="$1"
+            local build_mode="$2"
+            local runner="${3:-ubuntu-latest}"
+
+            if [[ -n "${seen[$language]:-}" ]]; then
+              return 0
+            fi
+
+            seen[$language]=1
+            matrix="$(jq \
+              --arg language "$language" \
+              --arg build_mode "$build_mode" \
+              --arg runner "$runner" \
+              '. + [{language: $language, build_mode: $build_mode, runner: $runner}]' \
+              <<<"$matrix")"
+          }
+
+          files="$(git ls-files)"
+
+          has_match() {
+            local pattern="$1"
+            grep -E -q "$pattern" <<<"$files"
+          }
+
+          if has_match '(^|/)\.github/workflows/[^[:space:]]+\.(yml|yaml)$|(^|/)action\.ya?ml$'; then
+            add_target "actions" "none"
+          fi
+
+          if has_match '(^|/)(package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?)$|(\.cjs|\.cts|\.js|\.jsx|\.mjs|\.mts|\.ts|\.tsx)$'; then
+            add_target "javascript-typescript" "none"
+          fi
+
+          if has_match '(^|/)(Pipfile|Pipfile\.lock|poetry\.lock|pyproject\.toml|requirements[^/]*\.txt)$|\.py$'; then
+            add_target "python" "none"
+          fi
+
+          if has_match '(^|/)(Gemfile|Gemfile\.lock|.*\.gemspec)$|\.rb$'; then
+            add_target "ruby" "none"
+          fi
+
+          if has_match '(^|/)(go\.mod|go\.sum|Gopkg\.toml|glide\.yaml)$|\.go$'; then
+            add_target "go" "autobuild"
+          fi
+
+          if has_match '(^|/)(Cargo\.toml|Cargo\.lock|rust-project\.json)$|\.rs$'; then
+            add_target "rust" "none"
+          fi
+
+          if has_match '\.(c|cc|cpp|cxx|h|hh|hpp|hxx)$'; then
+            add_target "c-cpp" "none"
+          fi
+
+          if has_match '(^|/)(global\.json|nuget\.config|packages\.config|.*\.csproj|.*\.sln)$|\.cs$'; then
+            add_target "csharp" "none"
+          fi
+
+          if has_match '(^|/)(pom\.xml|build\.gradle|build\.gradle\.kts|settings\.gradle|settings\.gradle\.kts|gradlew|gradlew\.bat)$|(\.java|\.kt|\.kts)$'; then
+            if has_match '(^|/)(build\.gradle\.kts|settings\.gradle\.kts)$|(\.kt|\.kts)$'; then
+              add_target "java-kotlin" "autobuild"
+            else
+              add_target "java-kotlin" "none"
+            fi
+          fi
+
+          if has_match '(^|/)(Package\.swift|.*\.xcodeproj|.*\.xcworkspace)$|\.swift$'; then
+            add_target "swift" "autobuild" "macos-latest"
+          fi
+
+          echo "matrix=$(jq -c '.' <<<"$matrix")" >>"$GITHUB_OUTPUT"
+
+          if [ "$(jq 'length' <<<"$matrix")" -gt 0 ]; then
+            echo "has_targets=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "has_targets=false" >>"$GITHUB_OUTPUT"
+          fi
+
+  codeql:
+    name: codeql (${{ matrix.language }})
+    needs: detect-codeql-targets
+    if: needs.detect-codeql-targets.outputs.has_targets == 'true'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.detect-codeql-targets.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build_mode }}
+
+      - name: Autobuild
+        if: matrix.build_mode == 'autobuild'
+        uses: github/codeql-action/autobuild@v4
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
+
+  semgrep:
+    name: semgrep
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep:1.166.0
+    env:
+      SEMGREP_SEND_METRICS: off
+    steps:
+      - uses: actions/checkout@v5
+
+      - id: scan
+        name: Run Semgrep CE
+        shell: sh
+        run: |
+          set +e
+          semgrep scan --config auto --no-suppress-errors --sarif --output semgrep.sarif .
+          exit_code=$?
+          echo "exit_code=$exit_code" >>"$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Upload Semgrep SARIF
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+      - name: Enforce Semgrep Gate
+        if: steps.scan.outputs.exit_code != '0'
+        run: exit 1
