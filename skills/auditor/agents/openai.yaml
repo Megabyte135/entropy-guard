@@ -1,4 +1,0 @@
-interface:
-  display_name: "Auditor"
-  short_description: "Run compact security quality checks"
-  default_prompt: "Use $auditor to run quality_check, inspect minimal ZAP and Sonar findings, and drive fixes."

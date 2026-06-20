@@ -1,4 +1,0 @@
-interface:
-  display_name: "Summarizer"
-  short_description: "Generate project overview dashboards"
-  default_prompt: "Use $summarizer to analyze the repository and generate a project overview dashboard."

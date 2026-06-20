@@ -1,0 +1,4 @@
+interface:
+  display_name: "Code Writing"
+  short_description: "Write concise, maintainable production code"
+  default_prompt: "Use $code-writing to implement production code with concise, maintainable design."

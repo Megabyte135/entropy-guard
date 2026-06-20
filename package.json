@@ -1,0 +1,28 @@
+{
+  "name": "entropyguard",
+  "version": "0.1.0",
+  "description": "Agent-friendly documentation, overview, and quality utilities.",
+  "type": "commonjs",
+  "bin": {
+    "entropyguard": "./bin/entropyguard.js"
+  },
+  "scripts": {
+    "docs:init": "node bin/entropyguard.js docs init --json",
+    "docs:doctor": "node bin/entropyguard.js docs doctor --json",
+    "overview": "node bin/entropyguard.js overview generate",
+    "overview:validate": "node bin/entropyguard.js overview validate",
+    "quality": "bash skills/static-codebase-auditor/scripts/quality_check.sh --all",
+    "setup:lsps": "node bin/entropyguard.js setup lsps --json"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "license": "UNLICENSED",
+  "files": [
+    "bin/",
+    "docker-compose.yml",
+    "scripts/setup/",
+    "skills/",
+    "templates/"
+  ]
+}

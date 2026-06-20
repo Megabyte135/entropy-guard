@@ -1,0 +1,4 @@
+interface:
+  display_name: "Documentation Writer"
+  short_description: "Maintain structured feature docs"
+  default_prompt: "Use $documentation-writer to document the feature, edge cases, and tests in the project SQLite knowledge base."

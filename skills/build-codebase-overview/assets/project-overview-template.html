@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project Overview</title>
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --panel: #ffffff;
+      --text: #17202a;
+      --muted: #5d6978;
+      --line: #d8dde4;
+      --accent: #126b5d;
+      --risk: #8a4b12;
+      --bad: #a83232;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    header {
+      padding: 26px 32px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    main {
+      width: min(1120px, calc(100vw - 32px));
+      margin: 22px auto 44px;
+      display: grid;
+      gap: 16px;
+    }
+    h1, h2, h3 { margin: 0; letter-spacing: 0; }
+    h1 { font-size: 26px; }
+    h2 { font-size: 18px; margin-bottom: 10px; }
+    h3 { font-size: 14px; margin: 12px 0 6px; }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .meta, .muted { color: var(--muted); }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 12px;
+    }
+    .pill {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 2px 8px;
+      background: #fff;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+    .item {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px;
+      background: #fbfcfd;
+    }
+    .item-title { font-weight: 650; margin-bottom: 4px; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      background: #eef1f4;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+    .search {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      font: inherit;
+    }
+    .bad { color: var(--bad); }
+    .risk { color: var(--risk); }
+    pre {
+      overflow: auto;
+      max-height: 360px;
+      padding: 12px;
+      border-radius: 6px;
+      background: #101820;
+      color: #e8edf2;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="title">Project Overview</h1>
+    <div class="meta" id="meta"></div>
+  </header>
+  <main>
+    <input class="search" id="search" placeholder="Filter overview">
+    <section id="overview"></section>
+    <section id="modules"></section>
+    <section id="drift"></section>
+    <section id="risks"></section>
+    <section id="sources"></section>
+    <section id="export"></section>
+  </main>
+  <script type="application/json" id="project-overview-data">__PROJECT_OVERVIEW_JSON__</script>
+  <script>
+    const data = JSON.parse(document.getElementById("project-overview-data").textContent.trim());
+    const $ = id => document.getElementById(id);
+    const arr = value => Array.isArray(value) ? value : [];
+    const text = value => value == null ? "" : String(value);
+    const esc = value => text(value)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+    const sourceList = sources => arr(sources).slice(0, 3).map(s => {
+      const range = s.line_start ? `:${s.line_start}` : "";
+      return `<code>${esc(s.path || "")}${esc(range)}</code>`;
+    }).join(" ");
+    const chips = values => arr(values).map(v => `<span class="pill">${esc(v.name || v)}</span>`).join(" ");
+    const cards = values => arr(values).length
+      ? `<div class="grid">${arr(values).map(v => `<div class="item">
+          <div class="item-title">${esc(v.name || v.title || "Item")}</div>
+          <div>${esc(v.purpose || v.text || v.summary || "")}</div>
+          ${v.entrypoints ? `<div><strong>Entrypoints:</strong> ${chips(v.entrypoints)}</div>` : ""}
+          ${v.depends_on ? `<div><strong>Depends on:</strong> ${chips(v.depends_on)}</div>` : ""}
+          ${v.contracts_or_storage ? `<div><strong>Contracts/storage:</strong> ${chips(v.contracts_or_storage)}</div>` : ""}
+          <div class="muted">${sourceList(v.sources)}</div>
+        </div>`).join("")}</div>`
+      : `<p class="muted">No data found.</p>`;
+
+    $("title").textContent = `Project Overview: ${(data.repository && data.repository.root) || "."}`;
+    $("meta").innerHTML = [
+      ["branch", data.repository && data.repository.branch],
+      ["commit", data.repository && data.repository.commit],
+      ["dirty", data.repository && data.repository.dirty],
+      ["generated", data.generated_at]
+    ].map(([k, v]) => `<span class="pill">${esc(k)}: ${esc(v)}</span>`).join("");
+
+    $("overview").innerHTML = `<h2>Overview</h2>
+      <p>${esc(data.overview && data.overview.purpose && data.overview.purpose.text || "Purpose unknown.")}</p>
+      <h3>Stack</h3><p>${chips(data.overview && data.overview.stack)}</p>
+      <h3>Runtime Surfaces</h3><p>${chips(data.overview && data.overview.runtime_surfaces)}</p>`;
+    $("modules").innerHTML = `<h2>Main Modules</h2>${cards(data.modules)}`;
+    $("drift").innerHTML = `<h2>Documentation Drift</h2>
+      <h3 class="bad">Stale</h3>${cards(data.documentation_drift && data.documentation_drift.stale_claims)}
+      <h3 class="bad">Unsupported</h3>${cards(data.documentation_drift && data.documentation_drift.unsupported_claims)}
+      <h3>Missing</h3>${cards(data.documentation_drift && data.documentation_drift.missing_docs)}`;
+    $("risks").innerHTML = `<h2>Risks</h2>${cards(data.risks)}`;
+    $("sources").innerHTML = `<h2>Sources</h2>${cards(data.sources)}`;
+    $("export").innerHTML = `<h2>JSON Export</h2><pre>${esc(JSON.stringify(data, null, 2))}</pre>`;
+
+    $("search").addEventListener("input", event => {
+      const q = event.target.value.toLowerCase();
+      for (const section of document.querySelectorAll("main section")) {
+        section.style.display = section.textContent.toLowerCase().includes(q) ? "" : "none";
+      }
+    });
+  </script>
+</body>
+</html>

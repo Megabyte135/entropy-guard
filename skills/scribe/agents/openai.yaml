@@ -1,4 +1,0 @@
-interface:
-  display_name: "Scribe"
-  short_description: "Maintain feature docs in SQLite"
-  default_prompt: "Use $scribe to document the feature, edge cases, and tests in the project SQLite knowledge base."

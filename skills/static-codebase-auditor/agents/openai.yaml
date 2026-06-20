@@ -1,0 +1,4 @@
+interface:
+  display_name: "Static Codebase Auditor"
+  short_description: "Audit code with static analysis tools"
+  default_prompt: "Use $static-codebase-auditor to run quality_check, inspect ZAP and Sonar findings, and drive fixes."

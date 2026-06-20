@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test-Driven Development"
+  short_description: "Write tests before production code"
+  default_prompt: "Use $test-driven-development before implementing this feature or bugfix."

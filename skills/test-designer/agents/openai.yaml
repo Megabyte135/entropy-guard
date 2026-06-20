@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test Designer"
+  short_description: "Write requirement-aligned tests"
+  default_prompt: "Use $test-designer to design tests aligned with documented requirements and business behavior."

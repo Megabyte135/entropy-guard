@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build Codebase Overview"
+  short_description: "Generate project overview dashboards"
+  default_prompt: "Use $build-codebase-overview to analyze the repository and generate a project overview dashboard."

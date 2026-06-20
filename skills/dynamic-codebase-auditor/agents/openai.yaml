@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dynamic Codebase Auditor"
+  short_description: "Review diffs against code-writing rules"
+  default_prompt: "Use $dynamic-codebase-auditor to audit my uncommitted changes against $code-writing rules."
